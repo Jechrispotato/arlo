@@ -7,7 +7,7 @@ import { h, icon } from './ui';
 const TMDB = 'https://image.tmdb.org/t/p';
 const FIELDS: [Field, string][] = [
   ['rating', 'Rating'], ['review', 'Review'], ['date', 'Date'], ['year', 'Year'],
-  ['director', 'Director'], ['rewatch', 'Rewatch'], ['liked', 'Liked'], ['username', 'Username'],
+  ['director', 'Director'], ['rewatch', 'Rewatch'], ['liked', 'Liked'], ['username', 'Username'], ['logo', 'Letterboxd logo'],
 ];
 const NO_ADJUST: Adjust = { dim: 0, blur: 0, grain: 0, mono: 0, tint: 0 };
 const CENTRED = { x: 0, y: 0, zoom: 1, angle: 0 };
@@ -19,7 +19,7 @@ function newDraft(entry: Entry): Draft {
     source: 'backdrop', path: null,
     transform: { ...CENTRED }, adjust: { ...NO_ADJUST },
     textColor: 'auto', accent: null,
-    show: last?.show ?? { rating: true, review: true, date: true, year: true, director: false, rewatch: true, liked: false, username: false },
+    show: last?.show ?? { rating: true, review: true, date: true, year: true, director: false, rewatch: true, liked: false, username: false, logo: false },
     review: entry.review,
     mini: last?.mini ?? true, miniAt: null,
   };
@@ -33,7 +33,7 @@ export async function openEditor(root: HTMLElement, user: string, entry: Entry, 
   if (draft.source === 'photo' && !photo) draft.source = 'backdrop';
 
   let art: Art | null = null;
-  const assets: Assets = { background: null, poster: null };
+  const assets: Assets = { background: null, poster: null, logos: null };
   const story: Story = { entry, user, director: '', draft };
   let drawn: Drawn = { mini: null, truncated: false };
   let colors: string[] = [];
@@ -289,14 +289,14 @@ export async function openEditor(root: HTMLElement, user: string, entry: Entry, 
   function textPanel() {
     const available = FIELDS.filter(([f]) => ({
       rating: entry.rating !== null, review: true, date: !!entry.watched, year: !!entry.year,
-      director: !!story.director, rewatch: entry.rewatch, liked: entry.liked, username: true,
+      director: !!story.director, rewatch: entry.rewatch, liked: entry.liked, username: true, logo: true,
     })[f]);
     const words = h('textarea', { value: draft.review, rows: 2, placeholder: 'Write something', 'aria-label': 'Review text for this story', hidden: !draft.show.review, oninput: () => {
       draft.review = words.value;
       changed();
     } });
     return [
-      h('div', { className: 'strip' }, ...available.map(([f, label]) => toggle(label, draft.show[f], (on) => {
+      h('div', { className: 'strip' }, ...available.map(([f, label]) => toggle(label, !!draft.show[f], (on) => {
         draft.show[f] = on;
         if (f === 'review') words.hidden = !on;
         changed();
@@ -403,7 +403,10 @@ export async function openEditor(root: HTMLElement, user: string, entry: Entry, 
   });
 
   // ---------- Start ----------
-  await loadFonts();
+  const [onDark, onLight] = await Promise.all([
+    loadImage('/letterboxd-on-dark.svg'), loadImage('/letterboxd-on-light.svg'), loadFonts(),
+  ]).catch(() => []);
+  if (onDark && onLight) assets.logos = { onDark, onLight };
   if (signal.aborted) return;
   if (draft.source === 'photo') await choose('photo', null, true);
   else changed(false);

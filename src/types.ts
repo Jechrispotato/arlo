@@ -3,7 +3,7 @@ export type { Art } from '../api/art';
 
 export type StyleId = 'index' | 'marquee';
 export type SourceKind = 'photo' | 'backdrop' | 'poster' | 'flat';
-export type Field = 'rating' | 'review' | 'date' | 'year' | 'director' | 'rewatch' | 'liked' | 'username';
+export type Field = 'rating' | 'review' | 'date' | 'year' | 'director' | 'rewatch' | 'liked' | 'username' | 'logo';
 
 /** Position of the artwork: offset of its centre from the frame centre, zoom over "just covers", radians. */
 export interface Transform { x: number; y: number; zoom: number; angle: number }

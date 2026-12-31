@@ -25,4 +25,5 @@ TMDB_KEY=your_key npm run dev
 ```
 
 This product uses the TMDB API but is not endorsed or certified by TMDB.
-Arlo is not affiliated with Letterboxd.
+Arlo is not affiliated with Letterboxd. The optional logo on stories is Letterboxd's official file,
+used under its [brand rules](https://letterboxd.com/about/brand/): non-commercial, and never implying endorsement.

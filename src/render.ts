@@ -13,7 +13,9 @@ const FLAT = '#232322';
 
 type Ctx = CanvasRenderingContext2D;
 export interface Rect { x: number; y: number; w: number; h: number }
-export interface Assets { background: HTMLImageElement | null; poster: HTMLImageElement | null }
+/** Letterboxd's official logos, unaltered: one for dark backgrounds, one for light. */
+export interface Logos { onDark: HTMLImageElement; onLight: HTMLImageElement }
+export interface Assets { background: HTMLImageElement | null; poster: HTMLImageElement | null; logos: Logos | null }
 export interface Story { entry: Entry; user: string; director: string; draft: Draft }
 export interface Drawn { mini: Rect | null; truncated: boolean }
 
@@ -222,6 +224,17 @@ function drawHeart(ctx: Ctx, x: number, y: number, size: number) {
   ctx.restore();
 }
 
+// The visible part of the logo file, without its built-in margin.
+const LOGO = { x: 93, y: 91, w: 1317, h: 140 };
+const LOGO_SLATE = '#556677';
+
+function drawLogo(ctx: Ctx, logos: Logos, x: number, y: number, h: number) {
+  const w = (h * LOGO.w) / LOGO.h;
+  const { mean } = sample(ctx, { x, y, w, h });
+  const dark = contrast(mean, 1) >= contrast(mean, hexLuminance(LOGO_SLATE));
+  ctx.drawImage(dark ? logos.onDark : logos.onLight, LOGO.x, LOGO.y, LOGO.w, LOGO.h, x, y, w, h);
+}
+
 // ---------- Layout ----------
 
 const CAP = 0.7;
@@ -264,7 +277,7 @@ export function formatDate(iso: string | null, withYear = true): string {
 export const storyText = (s: Story) =>
   [s.entry.title, s.entry.year, s.draft.review, s.director, s.user, 'Directed by Rewatched on Letterboxd 0123456789…,', formatDate(s.entry.watched)].join(' ');
 
-function layout(ctx: Ctx, s: Story): { blocks: Block[]; margin: number; truncated: boolean } {
+function layout(ctx: Ctx, s: Story, logos: Logos | null): { blocks: Block[]; margin: number; truncated: boolean } {
   const { entry, draft } = s;
   const { show } = draft;
   const big = draft.style === 'marquee';
@@ -282,7 +295,7 @@ function layout(ctx: Ctx, s: Story): { blocks: Block[]; margin: number; truncate
   const seen = again ? (date ? `Rewatched ${date}` : 'Rewatched') : date;
   const facts = [show.year ? entry.year : '', show.director && s.director ? `${show.year && entry.year ? 'directed' : 'Directed'} by ${s.director}` : '']
     .filter(Boolean).join(', ');
-  const user = show.username ? `${s.user} on Letterboxd` : '';
+  const user = show.username ? (show.logo ? s.user : `${s.user} on Letterboxd`) : '';
 
   const small = (text: string, gap: number, size = big ? 48 : 38) =>
     textBlock(ctx, fit(ctx, text, { font: body, max: size, min: size - 6, width, height: 200, maxLines: 2 }), margin, width, gap);
@@ -326,6 +339,11 @@ function layout(ctx: Ctx, s: Story): { blocks: Block[]; margin: number; truncate
     if (seen) blocks.push(small(seen, 22));
   }
   if (user) blocks.push(small(user, 0));
+  if (show.logo && logos) {
+    blocks[blocks.length - 1].gap = big ? 40 : 44;
+    const h = big ? 60 : 50;
+    blocks.push({ gap: 0, h, draw: (y) => drawLogo(ctx, logos, margin, y, h) });
+  }
   return { blocks, margin, truncated: heading.truncated || !!words?.truncated };
 }
 
@@ -343,7 +361,7 @@ export function drawStory(ctx: Ctx, s: Story, assets: Assets): Drawn {
     adjustFrame(ctx, draft.adjust, draft.accent ?? DEFAULT_ACCENT.marquee!);
   }
 
-  const { blocks, margin, truncated } = layout(ctx, s);
+  const { blocks, margin, truncated } = layout(ctx, s, assets.logos);
   const total = blocks.reduce((sum, b, i) => sum + b.h + (i < blocks.length - 1 ? b.gap : 0), 0);
   let y = H - SAFE - total;
   const top = y;
@@ -359,19 +377,23 @@ export function drawStory(ctx: Ctx, s: Story, assets: Assets): Drawn {
 
   let mini: Rect | null = null;
   if (draft.mini && assets.poster) {
-    const w = draft.style === 'marquee' ? 220 : 180;
+    let w = draft.style === 'marquee' ? 220 : 180;
+    // Until someone moves it, the poster shrinks to fit above the text.
+    if (!draft.miniAt) w = Math.min(w, Math.floor((top - 48 - SAFE) / 1.5));
     const h = w * 1.5;
     const at = draft.miniAt ?? { x: margin, y: top - h - 48 };
-    mini = {
-      x: Math.min(W - 48 - w, Math.max(48, at.x)),
-      y: Math.min(H - SAFE - h, Math.max(SAFE, at.y)),
-      w, h,
-    };
-    const p = assets.poster;
-    const k = Math.max(w / p.naturalWidth, h / p.naturalHeight);
-    const sw = w / k;
-    const sh = h / k;
-    ctx.drawImage(p, (p.naturalWidth - sw) / 2, (p.naturalHeight - sh) / 2, sw, sh, mini.x, mini.y, w, h);
+    if (w >= 90) {
+      mini = {
+        x: Math.min(W - 48 - w, Math.max(48, at.x)),
+        y: Math.min(H - SAFE - h, Math.max(SAFE, at.y)),
+        w, h,
+      };
+      const p = assets.poster;
+      const k = Math.max(w / p.naturalWidth, h / p.naturalHeight);
+      const sw = w / k;
+      const sh = h / k;
+      ctx.drawImage(p, (p.naturalWidth - sw) / 2, (p.naturalHeight - sh) / 2, sw, sh, mini.x, mini.y, w, h);
+    }
   }
   ctx.restore();
   return { mini, truncated };
