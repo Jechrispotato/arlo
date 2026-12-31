@@ -1,0 +1,19 @@
+name: Feed check
+on:
+  push:
+    paths: ['.github/workflows/feed-check.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Fetch the public feed
+        run: |
+          code=$(curl -sSL -m 30 -o feed.xml -w '%{http_code}' https://letterboxd.com/bieecker177a/rss/)
+          echo "HTTP status: $code"
+          echo "Diary entries: $(grep -c '<letterboxd:watchedDate>' feed.xml || true)"
+          test "$code" = 200
+          grep -q '<letterboxd:watchedDate>' feed.xml
